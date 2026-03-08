@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkyCast - Modern Weather</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background 0.5s ease;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .weather-icon {
+            filter: drop-shadow(0 0 10px rgba(255,255,255,0.5));
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .loader {
+            border-top-color: #3b82f6;
+            animation: spinner 0.6s linear infinite;
+        }
+
+        @keyframes spinner {
+            to { transform: rotate(360deg); }
+        }
+
+        .hidden-el { display: none; }
+    </style>
+</head>
+<body class="p-4">
+
+    <div class="w-full max-w-lg glass rounded-3xl p-8 text-white relative overflow-hidden">
+        <!-- Search Section -->
+        <div class="relative mb-8 flex gap-2">
+            <div class="relative flex-grow">
+                <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-white/60"></i>
+                <input type="text" id="cityInput" placeholder="Search city..." 
+                    class="w-full bg-white/10 border border-white/20 rounded-2xl py-3 pl-12 pr-4 focus:outline-none focus:ring-2 focus:ring-white/30 placeholder:text-white/40 transition-all">
+            </div>
+            <button onclick="fetchBySearch()" class="bg-white/20 hover:bg-white/30 p-3 rounded-2xl transition-colors">
+                <i class="fas fa-arrow-right"></i>
+            </button>
+            <button onclick="getLocation()" title="My Location" class="bg-white/20 hover:bg-white/30 p-3 rounded-2xl transition-colors">
+                <i class="fas fa-location-crosshairs"></i>
+            </button>
+        </div>
+
+        <!-- Loading State -->
+        <div id="loading" class="hidden-el flex flex-col items-center py-12">
+            <div class="loader w-12 h-12 border-4 border-white/20 rounded-full mb-4"></div>
+            <p class="text-white/70">Fetching weather data...</p>
+        </div>
+
+        <!-- Weather Content -->
+        <div id="weatherContent" class="text-center">
+            <h1 id="cityName" class="text-3xl font-bold mb-1">Welcome</h1>
+            <p id="dateTime" class="text-white/60 text-sm mb-6">Detecting location...</p>
+
+            <div class="flex flex-col items-center mb-8">
+                <img id="mainIcon" src="https://openweathermap.org/img/wn/10d@4x.png" alt="Weather" class="weather-icon w-32 h-32">
+                <div class="flex items-start">
+                    <span id="temp" class="text-7xl font-bold tracking-tighter">--</span>
+                    <span class="text-2xl mt-2">°C</span>
+                </div>
+                <p id="description" class="capitalize text-xl font-medium mt-2">Ready to explore?</p>
+            </div>
+
+            <!-- Details Grid -->
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-white/5 rounded-2xl p-4 flex items-center gap-4">
+                    <div class="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-300">
+                        <i class="fas fa-droplet"></i>
+                    </div>
+                    <div class="text-left">
+                        <p class="text-xs text-white/50 uppercase">Humidity</p>
+                        <p id="humidity" class="font-semibold">--%</p>
+                    </div>
+                </div>
+                <div class="bg-white/5 rounded-2xl p-4 flex items-center gap-4">
+                    <div class="w-10 h-10 rounded-full bg-yellow-500/20 flex items-center justify-center text-yellow-300">
+                        <i class="fas fa-wind"></i>
+                    </div>
+                    <div class="text-left">
+                        <p class="text-xs text-white/50 uppercase">Wind</p>
+                        <p id="windSpeed" class="font-semibold">-- km/h</p>
+                    </div>
+                </div>
+                <div class="bg-white/5 rounded-2xl p-4 flex items-center gap-4">
+                    <div class="w-10 h-10 rounded-full bg-red-500/20 flex items-center justify-center text-red-300">
+                        <i class="fas fa-temperature-half"></i>
+                    </div>
+                    <div class="text-left">
+                        <p class="text-xs text-white/50 uppercase">Feels Like</p>
+                        <p id="feelsLike" class="font-semibold">--°C</p>
+                    </div>
+                </div>
+                <div class="bg-white/5 rounded-2xl p-4 flex items-center gap-4">
+                    <div class="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-300">
+                        <i class="fas fa-gauge-high"></i>
+                    </div>
+                    <div class="text-left">
+                        <p class="text-xs text-white/50 uppercase">Pressure</p>
+                        <p id="pressure" class="font-semibold">-- hPa</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Error Message -->
+        <div id="errorBox" class="hidden-el mt-4 p-4 bg-red-500/20 border border-red-500/50 rounded-2xl text-red-200 text-sm flex items-center gap-3">
+            <i class="fas fa-circle-exclamation text-lg"></i>
+            <span id="errorText">City not found. Please try again.</span>
+        </div>
+    </div>
+
+    <script>
+        // Use a generic key or prompt user for one
+        // Note: For a real app, hide this on server-side. 
+        // For this demo, using a common sample key or providing instructions.
+        const API_KEY = 'f146799a557e8ab658304c1b30cc3cfd'; // Example key
+
+        const elements = {
+            cityInput: document.getElementById('cityInput'),
+            cityName: document.getElementById('cityName'),
+            dateTime: document.getElementById('dateTime'),
+            temp: document.getElementById('temp'),
+            description: document.getElementById('description'),
+            mainIcon: document.getElementById('mainIcon'),
+            humidity: document.getElementById('humidity'),
+            windSpeed: document.getElementById('windSpeed'),
+            feelsLike: document.getElementById('feelsLike'),
+            pressure: document.getElementById('pressure'),
+            weatherContent: document.getElementById('weatherContent'),
+            loading: document.getElementById('loading'),
+            errorBox: document.getElementById('errorBox'),
+            errorText: document.getElementById('errorText')
+        };
+
+        function updateUI(data) {
+            elements.cityName.innerText = `${data.name}, ${data.sys.country}`;
+            elements.temp.innerText = Math.round(data.main.temp);
+            elements.description.innerText = data.weather[0].description;
+            elements.humidity.innerText = `${data.main.humidity}%`;
+            elements.windSpeed.innerText = `${Math.round(data.wind.speed * 3.6)} km/h`;
+            elements.feelsLike.innerText = Math.round(data.main.feels_like);
+            elements.pressure.innerText = data.main.pressure;
+            
+            // Icon handling
+            const iconCode = data.weather[0].icon;
+            elements.mainIcon.src = `https://openweathermap.org/img/wn/${iconCode}@4x.png`;
+
+            // Date handling
+            const date = new Date();
+            const options = { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' };
+            elements.dateTime.innerText = date.toLocaleDateString('en-US', options);
+
+            // Dynamic Background based on ID
+            const id = data.weather[0].id;
+            let bgColor = 'linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%)'; // Clear/Default Blue
+
+            if (id >= 200 && id <= 232) bgColor = 'linear-gradient(135deg, #0f172a 0%, #334155 100%)'; // Thunderstorm
+            else if (id >= 300 && id <= 531) bgColor = 'linear-gradient(135deg, #1e293b 0%, #475569 100%)'; // Rain
+            else if (id >= 600 && id <= 622) bgColor = 'linear-gradient(135deg, #e2e8f0 0%, #94a3b8 100%)'; // Snow
+            else if (id === 800) bgColor = 'linear-gradient(135deg, #f59e0b 0%, #3b82f6 100%)'; // Clear Sun
+            else if (id > 800) bgColor = 'linear-gradient(135deg, #64748b 0%, #94a3b8 100%)'; // Clouds
+
+            document.body.style.background = bgColor;
+        }
+
+        async function fetchWeather(query) {
+            showLoading(true);
+            hideError();
+            
+            try {
+                let url;
+                if (typeof query === 'string') {
+                    url = `https://api.openweathermap.org/data/2.5/weather?q=${query}&appid=${API_KEY}&units=metric`;
+                } else {
+                    url = `https://api.openweathermap.org/data/2.5/weather?lat=${query.lat}&lon=${query.lon}&appid=${API_KEY}&units=metric`;
+                }
+
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (response.ok) {
+                    updateUI(data);
+                } else {
+                    showError(data.message || "City not found");
+                }
+            } catch (err) {
+                showError("Unable to connect to weather service.");
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function fetchBySearch() {
+            const city = elements.cityInput.value.trim();
+            if (city) fetchWeather(city);
+        }
+
+        function getLocation() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => fetchWeather({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+                    () => showError("Location access denied. Please search manually.")
+                );
+            } else {
+                showError("Geolocation not supported by this browser.");
+            }
+        }
+
+        function showLoading(isLoading) {
+            elements.loading.classList.toggle('hidden-el', !isLoading);
+            elements.weatherContent.classList.toggle('hidden-el', isLoading);
+        }
+
+        function showError(msg) {
+            elements.errorText.innerText = msg;
+            elements.errorBox.classList.remove('hidden-el');
+            setTimeout(() => elements.errorBox.classList.add('hidden-el'), 5000);
+        }
+
+        function hideError() {
+            elements.errorBox.classList.add('hidden-el');
+        }
+
+        // Enter key support
+        elements.cityInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') fetchBySearch();
+        });
+
+        // Initialize with default or geolocation
+        window.onload = () => {
+            getLocation();
+        };
+    </script>
+</body>
+</html>
